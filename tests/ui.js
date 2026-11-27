@@ -12,7 +12,6 @@ const { setar } = require("./ambiente-teste");
 const adminApi = require("../api/admin");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const E_syncMarcado = (raiz) => [...raiz.querySelectorAll("label.marcar")].find((l) => l.textContent.includes("segue estes dias")).querySelector("input").checked;
 (async () => {
   const js = (await esbuild.build({ entryPoints: [path.join(__dirname, "../admin/js/main.js")], bundle: true, write: false, format: "iife" })).outputFiles[0].text;
   const html = require("fs").readFileSync(path.join(__dirname, "../admin/index.html"), "utf8").replace(/<script type="module"[^>]*><\/script>/, "").replace(/<link[^>]*>/g, "");
@@ -94,9 +93,7 @@ const E_syncMarcado = (raiz) => [...raiz.querySelectorAll("label.marcar")].find(
   }
   { // horários: aviso do calendário + validação clara ao salvar
     click($("#menuBtn")); click($('[data-aba="horarios"]'));
-    assert.ok($("#aba-horarios").textContent.includes("ainda mostra terça a sábado por 60 dias")); console.log("  ✔ aba Horários avisa que a página não segue os dias do painel quando a opção está desligada");
-    click([...$("#aba-horarios").querySelectorAll("button")].find((x) => x.textContent === "Ligar agora"));
-    assert.ok(!$("#aba-horarios").textContent.includes("ainda mostra terça a sábado por 60 dias")); assert.ok(E_syncMarcado($("#aba-horarios"))); console.log("  ✔ botão \"Ligar agora\" liga a opção (falta só salvar)");
+    assert.ok(!$("#aba-horarios").textContent.includes("ainda mostra terça a sábado") && !$("#aba-horarios").textContent.includes("segue estes dias e prazo") && $("#aba-horarios").textContent.includes("exatamente o que a cliente vê")); console.log("  ✔ aba Horários: não existe mais botão para ligar; o calendário da página sempre segue o painel");
     const jan = $("#aba-horarios").querySelector("input[type=number]"); dig(jan, "");
     click([...$("#aba-horarios").querySelectorAll("button")].find((b) => b.textContent === "Salvar alterações")); await sleep(100);
     assert.ok($("#aba-horarios").textContent.includes("1 a 365")); console.log("  ✔ prazo vazio/inválido mostra mensagem clara (não vira 60 em silêncio)");

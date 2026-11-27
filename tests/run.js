@@ -27,7 +27,9 @@ let n = 0; const ok = (nome) => console.log("  ✔", nome, ++n && "");
   // 1. Página inicial intacta
   const orig = fs.readFileSync(path.join(__dirname, "../site/index.html"), "utf8");
   let r = await call("../api/site");
-  assert.strictEqual(r.body, orig); ok("home idêntica ao original sem edições");
+  // sem edições, a página é a original; só o calendário já segue o painel (dias, prazo e períodos)
+  const semCal = r.body.replace(/const JANELA_DIAS = 60;\nconst DIAS_OK = new Set\(\[[^\]]*\]\);/, "const JANELA_DIAS = 60;").replace("if (!DIAS_OK.has(d.toISOString().slice(0, 10))) continue;", "if (d.getUTCDay() < 2) continue; // domingo e segunda: sem atendimento");
+  assert.strictEqual(semCal, orig); ok("home idêntica ao original sem edições (só o calendário segue o painel)");
 
   // 2. Admin: segurança
   r = await call("../api/admin"); assert.strictEqual(r.code, 401); ok("painel exige senha");
@@ -106,9 +108,9 @@ let n = 0; const ok = (nome) => console.log("  ✔", nome, ++n && "");
   r = await call("../api/admin", { method: "POST", headers: adm, body: { action: "removerFoto", id } });
   assert.deepStrictEqual(r.body.site.galeria.fotos, []); assert.strictEqual(r.body.site.logo, null); ok("apagar foto limpa o site");
 
-  // 6. Calendário sincronizado (opcional)
-  await call("../api/admin", { method: "POST", headers: adm, body: { action: "salvarConfig", cfg: { syncCalendario: true, dias: [1], janela: 14, wa: "5521968513808" } } });
-  r = await call("../api/site"); assert.ok(r.body.includes("const JANELA_DIAS = 14;") && r.body.includes("DIAS_OK.has")); ok("calendário obedece ao painel quando ligado");
+  // 6. Calendário sempre segue o painel (mesmo config antiga com syncCalendario:false)
+  await call("../api/admin", { method: "POST", headers: adm, body: { action: "salvarConfig", cfg: { syncCalendario: false, dias: [1], janela: 14, wa: "5521968513808" } } });
+  r = await call("../api/site"); assert.ok(r.body.includes("const JANELA_DIAS = 14;") && r.body.includes("DIAS_OK.has")); ok("calendário obedece ao painel (sem botão para ligar)");
   await call("../api/admin", { method: "POST", headers: adm, body: { action: "salvarConfig", cfg: {} } });
 
   // 7. Lembretes

@@ -54,7 +54,7 @@ Prefere preencher antes? Dentro da pasta do site: `gvp admin setup` e `gvp env s
 - **Salvar horários**: o painel recusa configuração incompleta (sem horário, sem dia, prazo inválido, períodos sobrepostos) e diz o motivo.
 - **Sistema e conexões** (menu ☰): botão *Verificar agora* testa o banco, se a página das clientes recebe tudo o que você edita, as fotos, o WhatsApp e o envio automático, e explica o que fazer se algo falhar. Uma faixa de alerta aparece no topo do painel quando algo importante está desligado.
 - **WhatsApp e link do Maps** incompletos são recusados ao salvar (antes eram trocados pelo padrão e o painel dizia "Salvo!").
-- **Dezembro (só pelo WhatsApp a partir do dia 11)**: ligue "A página inicial segue estes dias e prazo" para esses dias saírem do calendário e use o *Aviso no topo* para explicar às clientes.
+- **Calendário da página = painel**: os dias de atendimento, o prazo e os períodos especiais (ex.: dezembro de 15 a 31 com todos os dias, inclusive domingo e segunda) aparecem exatamente assim para a cliente. Não existe mais botão para ligar isso. Dias que você *fechar* na aba Agenda continuam aparecendo, mas indisponíveis. Quer que um período vire "só pelo WhatsApp"? Preencha a data em *Períodos especiais*: esses dias saem do calendário (use o *Aviso no topo* para explicar).
 
 ## Como funciona o envio pela Wapito
 
@@ -76,4 +76,4 @@ lib/                   Regras do sistema          tests/   Testes (npm test) —
 vercel.json            Rotas, bloqueios, segurança e agendador diário
 ```
 
-Testes: `npm install && npm test` (79 verificações: regras do site + todas as funções do painel + aba Sistema). Tela: `npm i --no-save jsdom esbuild && node tests/ui.js`.
+Testes: `npm install && npm test` (80 verificações: regras do site + todas as funções do painel + aba Sistema). Tela: `npm i --no-save jsdom esbuild && node tests/ui.js`.

@@ -143,8 +143,10 @@ const dia = (min) => { let d = C.somarDias(C.agoraSP().date, min); while (![2, 3
   // Aba Sistema: verificação das conexões
   r = await A({ action: "diagnostico" }); assert.strictEqual(r.code, 200); assert.strictEqual(r.body.ok, true, JSON.stringify(r.body.itens.filter((i) => i.estado === "erro")));
   const por = (id) => r.body.itens.find((i) => i.id === id);
-  assert.strictEqual(por("banco").estado, "ok"); assert.strictEqual(por("pagina").estado, "ok"); assert.strictEqual(por("calendario").estado, "aviso"); assert.strictEqual(por("wapito").estado, "ok");
+  assert.strictEqual(por("banco").estado, "ok"); assert.strictEqual(por("pagina").estado, "ok"); assert.strictEqual(por("calendario").estado, "ok"); assert.strictEqual(por("wapito").estado, "ok");
   assert.ok(!JSON.stringify(r.body).includes("senha-forte-1234") && !JSON.stringify(r.body).includes("segredo-cron"));
+  r = await A({ action: "salvarConfig", cfg: { regras: [{ nome: "Dezembro", de: "12-15", ate: "12-31", times: ["09:00"], dias: [0, 1, 2], restritoDesde: "12-11" }] } });
+  assert.strictEqual(r.code, 400); assert.ok(/dentro do período/.test(r.body.error)); ok("\"só pelo WhatsApp\" antes do início do período é recusado (senão fecharia o período inteiro)");
   ok("aba Sistema: banco, ligação painel→página, calendário, fotos e WhatsApp conferidos (sem mostrar segredos)");
   { const fs = require("fs"), path = require("path"), S2 = require("../lib/site"); const orig = S2.lerOriginal; S2.lerOriginal = () => fs.readFileSync(path.join(__dirname, "../site/index.html"), "utf8").replace('<footer>Lyli Silva Nail Designer</footer>', "");
     r = await A({ action: "diagnostico" }); S2.lerOriginal = orig; assert.strictEqual(por("pagina") && r.body.itens.find((i) => i.id === "pagina").estado, "erro"); assert.strictEqual(r.body.ok, false);

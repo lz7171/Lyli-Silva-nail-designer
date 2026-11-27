@@ -71,7 +71,6 @@ export function desenhar() {
   const pausaMsg = texto(cfg, "pausaMsg", { maxlength: "160" });
   const pausaWrap = h("div", { hidden: cfg.online }, campo("Mensagem quando estiver pausado", pausaMsg));
   const online = h("input", { type: "checkbox", checked: cfg.online, onchange: (e) => { cfg.online = e.target.checked; pausaWrap.hidden = cfg.online; } });
-  const sync = h("input", { type: "checkbox", checked: cfg.syncCalendario, onchange: (e) => { cfg.syncCalendario = e.target.checked; if (aviso) aviso.hidden = cfg.syncCalendario; } });
 
   const regrasBox = h("div", {});
   const pintarRegras = () => {
@@ -102,12 +101,7 @@ export function desenhar() {
     E.cfg = j.cfg; E.times = j.times; marcarSalvo("cfg"); toast("Salvo! O site já usa as novas regras."); recarregar();
   });
 
-  // O calendário da página das clientes só obedece aos dias e ao prazo daqui quando esta opção está ligada
-  const aviso = cfg.syncCalendario ? null : h("div", { class: "aviso" },
-    "A página das clientes ainda mostra terça a sábado por 60 dias (como sempre foi): mudanças em dias de atendimento, prazo e períodos especiais feitas aqui só valem no calendário depois de ligar \"A página inicial segue estes dias e prazo\".",
-    h("br"), h("button", { type: "button", class: "btn out small", onclick: () => { cfg.syncCalendario = true; desenhar(); toast("Ligado. " + SALVE); } }, "Ligar agora"));
   raiz.replaceChildren(
-    aviso,
     h("section", { class: "bloco" }, h("h2", {}, "Agendamento online"),
       h("label", { class: "marcar" }, online, "Agendamento online ligado"),
       pausaWrap,
@@ -117,8 +111,7 @@ export function desenhar() {
       h("p", { class: "ajuda" }, "Horários oferecidos nos dias normais de atendimento."), chipsHoras(cfg.times, () => {}),
       h("h3", {}, "Dias de atendimento"), semana(cfg.dias, () => {}),
       campo("Até quantos dias à frente a cliente pode agendar", h("input", { type: "number", min: "1", max: "365", value: cfg.janela, oninput: (e) => (cfg.janela = e.target.value === "" ? "" : parseInt(e.target.value, 10)) })),
-      h("label", { class: "marcar" }, sync, h("span", {}, "A página inicial segue estes dias e prazo")),
-      h("p", { class: "ajuda" }, "Desligado, a página inicial continua mostrando terça a sábado por 60 dias, como sempre foi. Ligue só se quiser que mudanças de dias (ex.: abrir aos domingos) apareçam para as clientes.")),
+      h("p", { class: "ajuda" }, "Os dias que você marca aqui e o prazo são exatamente o que a cliente vê no calendário da página (inclusive domingo e segunda, se você marcar). Os dias que você fechar na aba Agenda aparecem como indisponíveis.")),
 
     h("section", { class: "bloco" }, h("h2", {}, "Períodos especiais (meses e datas)"),
       h("p", { class: "ajuda" }, "Para meses ou épocas com horários e dias diferentes, como dezembro. Valem todo ano."),

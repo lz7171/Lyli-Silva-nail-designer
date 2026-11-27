@@ -29,7 +29,6 @@ function avisarTopo() {
     if (!D.cronSecret) av.push("falta CRON_SECRET (envio automático bloqueado)");
   }
   if (D.senhaFraca) av.push("senha do painel curta");
-  if (c && !c.syncCalendario && (c.janela !== 60 || c.dias.join() !== "2,3,4,5,6")) av.push("a página ainda não segue seus dias e prazo");
   const b = $("alerta");
   b.hidden = !av.length;
   b.textContent = av.length ? `Atenção: ${av.join("; ")}. Toque para ver o que fazer.` : "";
