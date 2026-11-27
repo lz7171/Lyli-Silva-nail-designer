@@ -18,7 +18,9 @@ const adm = { "x-admin-pass": "senha-forte-1234" };
 const A = (body) => call("../api/admin", { method: "POST", headers: adm, body });
 const C = require("../lib/core");
 let n = 0; const ok = (t) => console.log("  ✔", t, ++n && "");
-const dia = (min) => { let d = C.somarDias(C.agoraSP().date, min); while (![2, 3, 4, 5, 6].includes(C.meioDia(d).getUTCDay()) || d.slice(5, 7) === "12") d = C.somarDias(d, 1); return d; };
+// Dias de teste SEMPRE diferentes entre si (antes, perto de dezembro, três "dias" caíam na mesma data e o teste falhava sem haver defeito)
+const usados = new Set();
+const dia = (min) => { let d = C.somarDias(C.agoraSP().date, min); while (![2, 3, 4, 5, 6].includes(C.meioDia(d).getUTCDay()) || d.slice(5, 7) === "12" || usados.has(d) || usados.has(C.somarDias(d, 1))) d = C.somarDias(d, 1); usados.add(d); return d; };
 
 (async () => {
   const d1 = dia(3), d2 = dia(8), d3 = dia(12);
@@ -124,5 +126,34 @@ const dia = (min) => { let d = C.somarDias(C.agoraSP().date, min); while (![2, 3
   store.set("rl:consulta:desconhecido", "299");
   r = await call("../api/agenda", { query: { date: d1 } }); assert.strictEqual(r.code, 200);
   r = await call("../api/agenda", { query: { date: d1 } }); assert.strictEqual(r.code, 429); ok("robô consultando sem parar é barrado (cliente normal não chega perto)");
+  // WhatsApp e link do Maps: valor incompleto é recusado (antes virava o padrão e o painel dizia "Salvo!")
+  r = await tenta({ wa: "(21) 9685" }); assert.strictEqual(r.code, 400); assert.ok(r.body.error.includes("WhatsApp"));
+  r = await tenta({ maps: "maps.google.com/xyz" }); assert.strictEqual(r.code, 400); assert.ok(r.body.error.includes("https://"));
+  r = await tenta({ wa: "(21) 91234-5678", maps: "https://maps.app.goo.gl/abc" }); assert.strictEqual(r.code, 200); assert.strictEqual(r.body.cfg.wa, "5521912345678");
+  await tenta({}); ok("WhatsApp/Maps incompletos são recusados com mensagem (não somem em silêncio)");
+
+  // /api/db-ping: testa o Redis (o gvp abre este endereço depois de cada deploy)
+  r = await call("../api/db-ping"); assert.strictEqual(r.code, 200); assert.strictEqual(r.body.ok, true); assert.strictEqual(r.body.banco, "upstash-redis");
+  { const g2 = C.getRedis(), p0 = g2.ping; g2.ping = async () => { throw new Error("SEGREDO-https://host.upstash.io"); };
+    r = await call("../api/db-ping"); g2.ping = p0; assert.strictEqual(r.code, 503); assert.ok(!JSON.stringify(r.body).includes("SEGREDO")); }
+  { const real = C.getRedis; C.getRedis = () => null; r = await call("../api/db-ping"); C.getRedis = real; assert.strictEqual(r.code, 503); assert.ok(!/DATABASE_URL|postgres|mysql/i.test(JSON.stringify(r.body))); }
+  ok("/api/db-ping testa o Redis (200), falha sem vazar segredo e não fala de Postgres/MySQL");
+  { const pkg = require("../package.json"); assert.ok(!pkg.dependencies.pg && !pkg.dependencies.mysql2 && pkg.dependencies["@upstash/redis"]); ok("package.json só pede o driver do Redis (o gvp não confunde com MySQL)"); }
+
+  // Aba Sistema: verificação das conexões
+  r = await A({ action: "diagnostico" }); assert.strictEqual(r.code, 200); assert.strictEqual(r.body.ok, true, JSON.stringify(r.body.itens.filter((i) => i.estado === "erro")));
+  const por = (id) => r.body.itens.find((i) => i.id === id);
+  assert.strictEqual(por("banco").estado, "ok"); assert.strictEqual(por("pagina").estado, "ok"); assert.strictEqual(por("calendario").estado, "aviso"); assert.strictEqual(por("wapito").estado, "ok");
+  assert.ok(!JSON.stringify(r.body).includes("senha-forte-1234") && !JSON.stringify(r.body).includes("segredo-cron"));
+  ok("aba Sistema: banco, ligação painel→página, calendário, fotos e WhatsApp conferidos (sem mostrar segredos)");
+  { const fs = require("fs"), path = require("path"), S2 = require("../lib/site"); const orig = S2.lerOriginal; S2.lerOriginal = () => fs.readFileSync(path.join(__dirname, "../site/index.html"), "utf8").replace('<footer>Lyli Silva Nail Designer</footer>', "");
+    r = await A({ action: "diagnostico" }); S2.lerOriginal = orig; assert.strictEqual(por("pagina") && r.body.itens.find((i) => i.id === "pagina").estado, "erro"); assert.strictEqual(r.body.ok, false);
+    ok("aba Sistema: avisa quando a página do site perdeu um ponto editável pelo painel"); }
+  { const idFalso = "0123456789abcdef"; await A({ action: "salvarSite", site: { galeria: { ativo: true, fotos: [{ id: idFalso, legenda: "x" }] } } });
+    r = await A({ action: "diagnostico" }); assert.strictEqual(r.body.itens.find((i) => i.id === "fotos").estado, "erro"); await A({ action: "salvarSite", site: {} });
+    ok("aba Sistema: detecta foto usada no site que não existe mais no banco"); }
+  { const g3 = C.getRedis(), s0 = g3.set; g3.set = async () => { throw new Error("fora"); }; r = await A({ action: "diagnostico" }); g3.set = s0;
+    assert.strictEqual(r.body.ok, false); assert.strictEqual(r.body.itens[0].estado, "erro"); ok("aba Sistema: banco fora do ar vira mensagem clara"); }
+
   console.log(`\n${n} verificações do painel passaram.`);
 })().catch((e) => { console.error("\n✖ FALHOU:", e); process.exit(1); });

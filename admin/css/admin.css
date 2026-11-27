@@ -117,5 +117,21 @@ dialog::backdrop{background:rgba(20,24,39,.55)}
 .fechado .hr{text-decoration:line-through}
 .estado{display:inline-block;padding:3px 10px;font-size:13px;border:1px solid var(--line)}
 .estado.ok{color:var(--ok);border-color:#b8d4be}.estado.ruim{color:var(--red);border-color:#d9b8b8}
+/* alerta no topo + aba Sistema */
+.alerta{display:block;width:100%;text-align:left;background:#fbf1e4;border:1px solid #e3c9a0;color:#6b4a14;padding:10px 14px;margin:-4px 0 16px;font-size:14px;cursor:pointer}
+.alerta:hover{background:#f7e8d2}
+.diag{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--soft)}
+.diag .corpo{flex:1;min-width:0}
+.diag strong{display:block;font-weight:500}
+.diag p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.diag .estado{flex:none;margin-top:2px;min-width:74px;text-align:center}
+.estado.aviso{color:#8a5a00;border-color:#e3c9a0}
+.diag .btn{margin-top:8px}
+.resumoSis{padding:12px 14px;border:1px solid var(--line);background:var(--card);margin:0 0 6px;font-size:15px}
+.resumoSis.ok{border-color:#b8d4be;color:var(--ok)}.resumoSis.ruim{border-color:#d9b8b8;color:var(--red)}
+.links a{display:inline-block;margin:0 14px 8px 0;color:var(--ink)}
+.aviso{background:#fbf1e4;border:1px solid #e3c9a0;color:#6b4a14;padding:12px 14px;margin:0 0 20px;font-size:14px}
+.aviso .btn{margin-top:10px}
+.proximo{margin:12px 0 0;font-size:14px;color:var(--mut);text-align:center}.proximo b{color:var(--ink);font-weight:500}
 footer{text-align:center;color:var(--mut);font-size:13px;padding-top:44px}
 @media(max-width:520px){.duas{grid-template-columns:1fr}.linha{flex-wrap:wrap}.linha .acoes{width:100%;justify-content:flex-start}}

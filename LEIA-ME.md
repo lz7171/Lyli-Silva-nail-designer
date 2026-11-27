@@ -21,7 +21,7 @@ O banco (Upstash Redis) é ligado pela própria Vercel em **Storage** — o gvp 
    - **Senha do administrador**: digite uma (mínimo 10 caracteres) ou aperte **Enter** para gerar. **Anote.**
    - **Valor de WAPITO_API_TOKEN**: cole o token da Wapito.
    - `CRON_SECRET` é gerado sozinho.
-4. O gvp publica e testa o site de verdade (`/` e `/api/health`).
+4. O gvp publica e testa o site de verdade (`/`, `/api/db-ping` e `/api/health`). O banco é só o **Upstash Redis**: o projeto não usa MySQL nem PostgreSQL (o `/api/db-ping` agora testa o Redis).
 
 Prefere preencher antes? Dentro da pasta do site: `gvp admin setup` e `gvp env set WAPITO_API_TOKEN`, depois `gvp deploy`.
 
@@ -52,6 +52,8 @@ Prefere preencher antes? Dentro da pasta do site: `gvp admin setup` e `gvp env s
 - **Cancelar** uma cliente: o painel pergunta se quer avisá-la pelo WhatsApp.
 - **Fechar período/dia** não cancela clientes já marcadas: o painel avisa quantas existem.
 - **Salvar horários**: o painel recusa configuração incompleta (sem horário, sem dia, prazo inválido, períodos sobrepostos) e diz o motivo.
+- **Sistema e conexões** (menu ☰): botão *Verificar agora* testa o banco, se a página das clientes recebe tudo o que você edita, as fotos, o WhatsApp e o envio automático, e explica o que fazer se algo falhar. Uma faixa de alerta aparece no topo do painel quando algo importante está desligado.
+- **WhatsApp e link do Maps** incompletos são recusados ao salvar (antes eram trocados pelo padrão e o painel dizia "Salvo!").
 - **Dezembro (só pelo WhatsApp a partir do dia 11)**: ligue "A página inicial segue estes dias e prazo" para esses dias saírem do calendário e use o *Aviso no topo* para explicar às clientes.
 
 ## Como funciona o envio pela Wapito
@@ -68,9 +70,10 @@ api/agenda.js          Agendamento público          api/admin.js        Painel
 api/lembretes.js       Envio diário (9h)            api/site.js         Entrega a home + edições
 api/media.js           Fotos                        api/health.js       Saúde do site (teste do gvp)
 api/admin-login.js     Confere a senha (gvp admin test)
+api/db-ping.js         Testa o banco Redis (o gvp abre depois do deploy)
 lib/ambiente.js        ★ Único lugar que lê as variáveis (process.env)
 lib/                   Regras do sistema          tests/   Testes (npm test) — não vão para a Vercel
 vercel.json            Rotas, bloqueios, segurança e agendador diário
 ```
 
-Testes: `npm install && npm test` (72 verificações: regras do site + todas as funções do painel). Tela: `npm i --no-save jsdom esbuild && node tests/ui.js`.
+Testes: `npm install && npm test` (79 verificações: regras do site + todas as funções do painel + aba Sistema). Tela: `npm i --no-save jsdom esbuild && node tests/ui.js`.

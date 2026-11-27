@@ -71,7 +71,7 @@ export function desenhar() {
   const pausaMsg = texto(cfg, "pausaMsg", { maxlength: "160" });
   const pausaWrap = h("div", { hidden: cfg.online }, campo("Mensagem quando estiver pausado", pausaMsg));
   const online = h("input", { type: "checkbox", checked: cfg.online, onchange: (e) => { cfg.online = e.target.checked; pausaWrap.hidden = cfg.online; } });
-  const sync = h("input", { type: "checkbox", checked: cfg.syncCalendario, onchange: (e) => (cfg.syncCalendario = e.target.checked) });
+  const sync = h("input", { type: "checkbox", checked: cfg.syncCalendario, onchange: (e) => { cfg.syncCalendario = e.target.checked; if (aviso) aviso.hidden = cfg.syncCalendario; } });
 
   const regrasBox = h("div", {});
   const pintarRegras = () => {
@@ -102,10 +102,10 @@ export function desenhar() {
     E.cfg = j.cfg; E.times = j.times; marcarSalvo("cfg"); toast("Salvo! O site já usa as novas regras."); recarregar();
   });
 
-  const temRestrita = cfg.regras.some((r) => r.restritoDesde);
-  const aviso = !cfg.syncCalendario && temRestrita
-    ? h("p", { class: "msg" }, "Atenção: com \"A página inicial segue estes dias e prazo\" desligado, a página ainda mostra como escolhíveis os dias que são só pelo WhatsApp (todos os horários aparecem riscados). Ligue essa opção para esses dias saírem do calendário, e use o \"Aviso no topo\" para explicar às clientes.")
-    : null;
+  // O calendário da página das clientes só obedece aos dias e ao prazo daqui quando esta opção está ligada
+  const aviso = cfg.syncCalendario ? null : h("div", { class: "aviso" },
+    "A página das clientes ainda mostra terça a sábado por 60 dias (como sempre foi): mudanças em dias de atendimento, prazo e períodos especiais feitas aqui só valem no calendário depois de ligar \"A página inicial segue estes dias e prazo\".",
+    h("br"), h("button", { type: "button", class: "btn out small", onclick: () => { cfg.syncCalendario = true; desenhar(); toast("Ligado. " + SALVE); } }, "Ligar agora"));
   raiz.replaceChildren(
     aviso,
     h("section", { class: "bloco" }, h("h2", {}, "Agendamento online"),
@@ -133,7 +133,7 @@ export function desenhar() {
       campo("Link do Google Maps", texto(cfg, "maps", { type: "url", placeholder: "https://maps.app.goo.gl/..." })),
       campo("Frase de apresentação (abaixo da logo)", texto(cfg, "lead", { maxlength: "160" }))),
 
-    h("div", { class: "rodapeSalvar" }, salvar, msg));
+    h("div", { class: "rodapeSalvar" }, salvar, h("p", { class: "ajuda", style: "margin:6px 0 0;text-align:center" }, "Salva juntos: horários, dias, contato, avisos e lembretes."), msg));
   // WhatsApp mostrado formatado
   const w = raiz.querySelector('input[type=tel]'); if (w && /^55\d{10,11}$/.test(cfg.wa)) w.value = cfg.wa.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
 }

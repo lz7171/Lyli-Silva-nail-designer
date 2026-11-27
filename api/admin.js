@@ -8,6 +8,7 @@ const ACOES = {
   ...require("../lib/handlers/agenda"),
   ...require("../lib/handlers/site"),
   ...require("../lib/handlers/lembretes"),
+  ...require("../lib/handlers/sistema"),
 };
 delete ACOES.lerIndice;
 

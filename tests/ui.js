@@ -12,6 +12,7 @@ const { setar } = require("./ambiente-teste");
 const adminApi = require("../api/admin");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const E_syncMarcado = (raiz) => [...raiz.querySelectorAll("label.marcar")].find((l) => l.textContent.includes("segue estes dias")).querySelector("input").checked;
 (async () => {
   const js = (await esbuild.build({ entryPoints: [path.join(__dirname, "../admin/js/main.js")], bundle: true, write: false, format: "iife" })).outputFiles[0].text;
   const html = require("fs").readFileSync(path.join(__dirname, "../admin/index.html"), "utf8").replace(/<script type="module"[^>]*><\/script>/, "").replace(/<link[^>]*>/g, "");
@@ -93,7 +94,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   { // horários: aviso do calendário + validação clara ao salvar
     click($("#menuBtn")); click($('[data-aba="horarios"]'));
-    assert.ok($("#aba-horarios").textContent.includes("ainda mostra como escolhíveis os dias que são só pelo WhatsApp")); console.log("  ✔ aba Horários avisa do calendário (dezembro) quando a opção está desligada");
+    assert.ok($("#aba-horarios").textContent.includes("ainda mostra terça a sábado por 60 dias")); console.log("  ✔ aba Horários avisa que a página não segue os dias do painel quando a opção está desligada");
+    click([...$("#aba-horarios").querySelectorAll("button")].find((x) => x.textContent === "Ligar agora"));
+    assert.ok(!$("#aba-horarios").textContent.includes("ainda mostra terça a sábado por 60 dias")); assert.ok(E_syncMarcado($("#aba-horarios"))); console.log("  ✔ botão \"Ligar agora\" liga a opção (falta só salvar)");
     const jan = $("#aba-horarios").querySelector("input[type=number]"); dig(jan, "");
     click([...$("#aba-horarios").querySelectorAll("button")].find((b) => b.textContent === "Salvar alterações")); await sleep(100);
     assert.ok($("#aba-horarios").textContent.includes("1 a 365")); console.log("  ✔ prazo vazio/inválido mostra mensagem clara (não vira 60 em silêncio)");
@@ -132,6 +135,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log("  ✔ fechar um horário: aparece na agenda como \"Horário fechado\"");
   click([...fech[0].querySelectorAll("button")].find((b) => b.textContent === "Reabrir")); await sleep(150);
   assert.strictEqual($("#aba-agenda").querySelectorAll(".linha.fechado").length, 0); console.log("  ✔ \"Reabrir\" abre o horário de novo");
+  { // aba Sistema
+    click($("#menuBtn")); click($('[data-aba="sistema"]')); await sleep(300);
+    const t = $("#aba-sistema").textContent;
+    assert.ok(t.includes("Banco de dados") && t.includes("Painel → página pública") && t.includes("Teste do banco")); console.log("  ✔ aba Sistema confere o banco e a ligação painel → página pública");
+    assert.ok($("#aba-sistema").querySelectorAll(".diag").length >= 6);
+  }
   assert.ok(!erros.length, erros.join(";"));
   console.log("\nTela do painel OK.");
 })().catch((e) => { console.error("\n✖ FALHOU:", e); process.exit(1); });

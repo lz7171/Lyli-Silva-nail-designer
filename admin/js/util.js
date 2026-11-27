@@ -41,7 +41,7 @@ let tToast;
 export function toast(texto, erro) {
   const t = $("toast");
   t.textContent = texto; t.className = erro ? "erro" : ""; t.hidden = false;
-  clearTimeout(tToast); tToast = setTimeout(() => (t.hidden = true), erro ? 5000 : 2600);
+  clearTimeout(tToast); tToast = setTimeout(() => (t.hidden = true), Math.max(erro ? 5000 : 2600, String(texto).length * 55));
 }
 // Botão que mostra "..." enquanto a ação roda
 export async function ocupado(botao, textoEnquanto, fn) {

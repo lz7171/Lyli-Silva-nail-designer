@@ -44,7 +44,7 @@ export function desenhar() {
   });
 
   // enviar agora
-  const resultado = h("p", { class: "msg" });
+  const resultado = h("p", { class: "msg", id: "resEnvio" });
   const enviar = h("button", { type: "button", class: "btn out" }, `Enviar agora os lembretes de ${dataBR(L.proximaData)}`);
   enviar.onclick = () => ocupado(enviar, "Enviando...", async () => {
     resultado.className = "msg";
@@ -54,8 +54,10 @@ export function desenhar() {
     const s = j.resumo;
     if (s.erro) { resultado.textContent = s.erro; return; }
     if (s.diaFechado) { resultado.textContent = s.detalhes.join(" "); resultado.className = "msg"; return; }
-    resultado.textContent = `Enviados: ${s.enviados} · Já enviados antes: ${s.jaEnviados} · Sem WhatsApp: ${s.semTelefone} · Falhas: ${s.falhas}` + (s.detalhes.length ? " — " + s.detalhes.join("; ") : "");
-    resultado.className = s.falhas ? "msg" : "msg ok"; recarregar();
+    const txt = `Enviados: ${s.enviados} · Já enviados antes: ${s.jaEnviados} · Sem WhatsApp: ${s.semTelefone} · Falhas: ${s.falhas}` + (s.detalhes.length ? " — " + s.detalhes.join("; ") : "");
+    toast(txt, !!s.falhas);
+    await recarregar(); // a tela é redesenhada: o resultado é escrito de novo no lugar certo
+    const novo = raiz.querySelector("#resEnvio"); if (novo) { novo.textContent = txt; novo.className = s.falhas ? "msg" : "msg ok"; }
   });
 
   // teste
@@ -87,7 +89,7 @@ export function desenhar() {
       h("div", { class: "vars" }, [["{data}", "Data"], ["{hora}", "Horário"], ["{nome}", "Nome"], ["{dia_semana}", "Dia da semana"]].map(([v, n]) =>
         h("button", { type: "button", class: "btn out small", onclick: () => inserir(v) }, "+ " + n))),
       h("label", { class: "campo" }, "Como a cliente vai receber (exemplo)"), pv,
-      h("div", { class: "rodapeSalvar" }, salvar, msg)),
+      h("div", { class: "rodapeSalvar" }, salvar, h("p", { class: "ajuda", style: "margin:6px 0 0;text-align:center" }, "Salva juntos: lembretes e as alterações pendentes de Horários e dias."), msg)),
 
     h("section", { class: "bloco" }, h("h2", {}, "Enviar agora"),
       h("p", { class: "ajuda" }, "Não precisa usar no dia a dia: o envio é automático. Este botão manda já os lembretes de quem tem horário em " + dataBR(L.proximaData) + " (quem já recebeu não recebe de novo). Para uma cliente só, use \"Lembrar agora\" na Agenda."),

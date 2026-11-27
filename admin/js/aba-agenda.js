@@ -19,7 +19,10 @@ export function desenhar() {
 function resumo() {
   const futuros = E.agendamentos.filter((a) => a.date >= E.hoje && !a.fechado), limite = somarDiasISO(E.hoje, 7); // horário fechado não é cliente
   const dados = [["Hoje", futuros.filter((a) => a.date === E.hoje).length], ["Próximos 7 dias", futuros.filter((a) => a.date <= limite).length], ["Total futuro", futuros.length]];
-  return h("div", { class: "resumo" }, dados.map(([l, n]) => h("div", {}, h("strong", {}, n), h("span", {}, l))));
+  const agora = new Date(), ja = (a) => a.date > E.hoje || (a.date === E.hoje && a.time > new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(agora));
+  const prox = futuros.filter(ja).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+  return h("div", {}, h("div", { class: "resumo" }, dados.map(([l, n]) => h("div", {}, h("strong", {}, n), h("span", {}, l)))),
+    prox ? h("p", { class: "proximo" }, h("span", {}, "Próxima cliente: "), h("b", {}, prox.name), ` · ${dataExtensa(prox.date).split(",")[0]}, ${prox.date.split("-").reverse().slice(0, 2).join("/")} às ${rotulo(prox.time)}`) : null);
 }
 
 function listaSecao() {
@@ -109,7 +112,7 @@ function manualSecao() {
     const { r, j } = await acao({ action: "reservar", date: data.value, time: hora.value, name: nome.value.trim(), phone: fone.value });
     const erro = erroDe(r, j, "Não foi possível agendar.");
     if (erro) { msg.textContent = erro; return; }
-    msg.textContent = "Agendado com sucesso."; msg.className = "msg ok"; nome.value = ""; fone.value = ""; recarregar();
+    toast(`Agendado: ${nome.value.trim()}, ${dataExtensa(data.value)} às ${rotulo(hora.value)}.`); recarregar();
   });
   return h("section", { class: "bloco" }, h("h2", {}, "Agendar manualmente"),
     h("p", { class: "ajuda" }, "Para quem marcou por telefone ou pessoalmente. Com o WhatsApp preenchido, a cliente também recebe o lembrete."),
@@ -124,7 +127,7 @@ function bloqueioSecao() {
     const { r, j } = await acao(corpo);
     const erro = erroDe(r, j, "Não foi possível fechar.");
     if (erro) { msg.textContent = erro; return; }
-    msg.textContent = texto(j); msg.className = "msg ok"; recarregar();
+    toast(texto(j)); recarregar();
   });
 
   // um horário de um dia
