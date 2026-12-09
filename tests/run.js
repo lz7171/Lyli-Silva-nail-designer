@@ -9,10 +9,10 @@ const { FakeRedis, store, listas } = require("./fake-redis");
 require.cache[require.resolve("@upstash/redis")] = { exports: { Redis: FakeRedis } };
 const { setar, ler } = require("./ambiente-teste");
 setar("UPSTASH_REDIS_REST_URL", "https://fake"); setar("UPSTASH_REDIS_REST_TOKEN", "fake");
-setar("ADMIN_PASSWORD", "senha-teste-123"); setar("WAPITO_API_TOKEN", "token-falso");
+setar("ADMIN_PASSWORD", "senha-teste-123"); setar("WHATSAPP_TOKEN", "token-falso"); setar("WHATSAPP_PHONE_NUMBER_ID", "111222333444");
 
 const enviadas = [];
-global.fetch = async (url, o) => { enviadas.push({ url, o }); return { ok: true, status: 200, text: async () => '{"ok":true}' }; };
+global.fetch = async (url, o) => { enviadas.push({ url, o }); return { ok: true, status: 200, text: async () => '{"messages":[{"id":"wamid.t"}]}' }; };
 
 const call = async (mod, { method = "GET", query = {}, body, headers = {} } = {}) => {
   const res = { h: {}, code: 200, setHeader(k, v) { this.h[k] = v; }, status(c) { this.code = c; return this; }, json(j) { this.body = j; return this; }, send(s) { this.body = s; return this; }, end() { return this; } };
@@ -115,58 +115,55 @@ let n = 0; const ok = (nome) => console.log("  ✔", nome, ++n && "");
 
   // 7. Lembretes
   const L = require("../lib/lembretes"); const cfg = await C.carregarCfg(new FakeRedis());
-  const msg = L.montarMensagem(cfg, { name: "Maria", date: "2026-10-08", time: "14:30" });
+  const msg = L.montarMensagem({ name: "Maria", date: "2026-10-08", time: "14:30" });
   assert.ok(msg.includes("📅 Data: 08/10/2026") && msg.includes("⏰ Horário: 14:30") && msg.startsWith("Oi, linda! 💕")); ok("mensagem do lembrete");
   const amanha = C.somarDias(hoje, 1); let alvo = amanha; while (![2, 3, 4, 5, 6].includes(C.meioDia(alvo).getUTCDay()) || alvo.slice(5, 7) === "12") alvo = C.somarDias(alvo, 1);
   const red = new FakeRedis(); await red.set(C.K.agenda(amanha, "09:30"), { name: "Bia", phone: "21988887777", at: 1 }); await red.set(C.K.agenda(amanha, "14:30"), { name: "Sem Fone", at: 1 });
   enviadas.length = 0; let res = await L.processarData(red, cfg, amanha, {});
   assert.strictEqual(res.enviados, 1); assert.strictEqual(res.semTelefone, 1); assert.strictEqual(enviadas.length, 1);
-  assert.strictEqual(JSON.parse(enviadas[0].o.body).to, "5521988887777"); assert.strictEqual(enviadas[0].o.headers.Authorization, "Bearer token-falso"); ok("envia 1 lembrete e pula quem não tem WhatsApp");
+  const b0 = JSON.parse(enviadas[0].o.body); assert.strictEqual(b0.to, "5521988887777");
+  assert.strictEqual(enviadas[0].url, "https://graph.facebook.com/v26.0/111222333444/messages");
+  assert.strictEqual(b0.messaging_product, "whatsapp"); assert.strictEqual(b0.type, "template"); assert.strictEqual(b0.template.name, "lembrete_horario"); assert.strictEqual(b0.template.language.code, "pt_BR");
+  assert.deepStrictEqual(b0.template.components[0].parameters.map((p) => p.text), [amanha.split("-").reverse().join("/"), "09:30"]); assert.strictEqual(enviadas[0].o.headers.Authorization, "Bearer token-falso"); ok("envia 1 lembrete e pula quem não tem WhatsApp");
   res = await L.processarData(red, cfg, amanha, {}); assert.strictEqual(res.enviados, 0); assert.strictEqual(res.jaEnviados, 1); assert.strictEqual(enviadas.length, 1); ok("não envia lembrete duplicado");
   global.fetch = async () => ({ ok: false, status: 401, text: async () => "bad token" });
   await red.del(C.K.lembrete(amanha, "09:30")); res = await L.processarData(red, cfg, amanha, {}); assert.strictEqual(res.falhas, 1);
-  assert.ok(!(await red.get(C.K.lembrete(amanha, "09:30")))); ok("falha na Wapito não marca como enviado (tenta de novo depois)");
-  global.fetch = async (u, o) => { enviadas.push({ url: u, o }); return { ok: true, status: 200, text: async () => "{}" }; };
+  assert.ok(!(await red.get(C.K.lembrete(amanha, "09:30")))); ok("falha na Meta não marca como enviado (tenta de novo depois)");
+  global.fetch = async (u, o) => { enviadas.push({ url: u, o }); return { ok: true, status: 200, text: async () => '{"messages":[{"id":"wamid.t"}]}' }; };
   r = await call("../api/lembretes"); assert.strictEqual(r.code, 401); ok("cron sem autorização é recusado");
   setar("CRON_SECRET", "segredo"); r = await call("../api/lembretes", { headers: { authorization: "Bearer segredo" } }); assert.strictEqual(r.code, 200); ok("cron autorizado roda");
   r = await call("../api/admin", { method: "POST", headers: adm, body: { action: "testarWhatsApp", telefone: "21988887777" } }); assert.ok(r.body.ok); ok("botão de teste do WhatsApp");
 
-  // 8. Wapito: descoberta automática do formato
+  // 8. API oficial do WhatsApp (Cloud API da Meta)
   const WA = require("../lib/whatsapp");
   const chamadas = [];
-  const fakeApi = (regra) => async (url, o) => { const b = JSON.parse(o.body); chamadas.push({ url, b, h: o.headers }); return regra(url, b); };
-  const resp = (status, txt) => ({ ok: status < 300, status, text: async () => txt || "" });
-  await red.del(WA.CHAVE_FORMATO); await new FakeRedis().del(WA.CHAVE_FORMATO); WA._esquecer();
-  global.fetch = fakeApi((url, b) => url.endsWith("/v1/messages") ? resp(404, "not found")
-    : url.endsWith("/v1/messages/send") ? (b.number && b.text ? resp(200, '{"id":"abc"}') : resp(422, '{"error":"campo invalido"}')) : resp(404));
-  setar("WAPITO_API_URL", "https://api.wapito.com/v1/");
-  let w = await WA.enviar("21988887777", "Oi");
-  assert.ok(w.ok, w.detalhe); assert.strictEqual(chamadas.filter((c) => c.b.number && c.b.text).length, 1, "só UMA mensagem de verdade");
-  assert.strictEqual(chamadas[0].h.Authorization, "Bearer token-falso"); ok("descobre sozinho o endereço e os campos da Wapito");
-  chamadas.length = 0; WA._esquecer(); w = await WA.enviar("21988887777", "Oi de novo");
-  assert.ok(w.ok); assert.strictEqual(chamadas.length, 1); assert.ok(chamadas[0].url.endsWith("/v1/messages/send")); ok("depois usa o formato guardado (1 chamada só)");
-  chamadas.length = 0; global.fetch = fakeApi(() => resp(401, '{"error":"token token-falso invalido"}'));
-  w = await WA.enviar("21988887777", "x"); assert.ok(!w.ok && /token/.test(w.detalhe) && !w.detalhe.includes("token-falso")); assert.strictEqual(chamadas.length, 1);
-  ok("token recusado: para na hora e nunca mostra o token");
-  chamadas.length = 0; global.fetch = fakeApi(() => resp(200, '{"success":false,"error":"invalid"}'));
-  await red.del(WA.CHAVE_FORMATO); WA._esquecer(); w = await WA.enviar("21988887777", "x"); assert.ok(!w.ok);
-  ok("resposta 200 com erro dentro não conta como enviada");
-  global.fetch = async () => { throw new Error("offline"); }; w = await WA.enviar("21988887777", "x"); assert.ok(!w.ok && /Não foi possível falar/.test(w.detalhe)); ok("sem internet: avisa sem travar");
-  setar("WAPITO_SEND_PATH", "/enviar"); setar("WAPITO_FIELD_PHONE", "numero"); chamadas.length = 0; global.fetch = fakeApi(() => resp(200, "{}"));
-  w = await WA.enviar("21988887777", "x"); assert.ok(w.ok && chamadas[0].url.endsWith("/v1/enviar") && chamadas[0].b.numero === "5521988887777"); ok("formato fixado na Vercel é respeitado");
-  setar("WAPITO_SEND_PATH"); setar("WAPITO_FIELD_PHONE"); setar("WAPITO_API_URL");
-  const tkWa = ler("WAPITO_API_TOKEN"); setar("WAPITO_API_TOKEN");
-  assert.strictEqual(WA.cfgWapito().token, ""); assert.strictEqual(WA.configurado(), false); assert.strictEqual(WA.cfgWapito().base, "https://api.wapito.com/v1");
-  w = await WA.enviar("21988887777", "x"); assert.ok(!w.ok && /WAPITO_API_TOKEN/.test(w.detalhe)); ok("sem WAPITO_API_TOKEN: avisa qual variável falta (não existe token em arquivo)");
-  setar("WAPITO_API_TOKEN", " 'wpt_exemplo_com_aspas' "); assert.strictEqual(WA.cfgWapito().token, "wpt_exemplo_com_aspas");
-  setar("WAPITO_API_URL", "https://outra.api/v2/"); assert.strictEqual(WA.cfgWapito().base, "https://outra.api/v2");
-  setar("WAPITO_API_URL", "lixo"); assert.strictEqual(WA.cfgWapito().base, "https://api.wapito.com/v1"); setar("WAPITO_API_URL");
-  setar("WAPITO_API_TOKEN", tkWa); ok("token vem só da variável; endereço padrão da Wapito com opção de troca");
+  const fakeApi = (status, txt) => async (url, o) => { chamadas.push({ url, b: JSON.parse(o.body), h: o.headers }); return { ok: status < 300, status, text: async () => txt }; };
+  const aceito = '{"messaging_product":"whatsapp","messages":[{"id":"wamid.abc"}]}';
+  const erroMeta = (code, message) => JSON.stringify({ error: { code, message: message || "x" } });
+  global.fetch = fakeApi(200, aceito);
+  let w = await WA.enviarModelo("(21) 98888-7777", "cancelamento", ["08/10\n/2026", "14:30"]);
+  assert.ok(w.ok, w.detalhe); assert.strictEqual(chamadas.length, 1); assert.strictEqual(chamadas[0].b.template.name, "cancelamento_horario");
+  assert.strictEqual(chamadas[0].b.template.components[0].parameters[0].text, "08/10 /2026"); assert.strictEqual(chamadas[0].h.Authorization, "Bearer token-falso");
+  ok("envia modelo aprovado pela Cloud API (1 chamada, parâmetros sem quebra de linha)");
+  for (const [status, code, achar] of [[401, 190, /token/i], [404, 132001, /lembrete_horario/], [400, 131030, /lista/i], [400, 133010, /registrad/i], [403, 131042, /pagamento/i], [429, 130429, /esperar/i], [400, 100, /WHATSAPP_PHONE_NUMBER_ID/]]) {
+    chamadas.length = 0; global.fetch = fakeApi(status, erroMeta(code, "falhou token-falso"));
+    w = await WA.enviarModelo("21988887777", "lembrete", ["A", "B", "C"]);
+    assert.ok(!w.ok && achar.test(w.detalhe) && !w.detalhe.includes("token-falso"), code + ": " + w.detalhe); assert.strictEqual(chamadas.length, 1);
+  }
+  ok("erros da Meta viram aviso claro em português, sem mostrar o token");
+  global.fetch = fakeApi(200, "{}"); w = await WA.enviarModelo("21988887777", "lembrete", ["A", "B", "C"]); assert.ok(!w.ok); ok("resposta sem id de mensagem não conta como enviada");
+  global.fetch = async () => { throw new Error("offline"); }; w = await WA.enviarModelo("21988887777", "lembrete", ["A", "B", "C"]); assert.ok(!w.ok && /Não foi possível falar/.test(w.detalhe)); ok("sem internet: avisa sem travar");
+  setar("WHATSAPP_MODELO_LEMBRETE", "meu_modelo"); setar("WHATSAPP_API_VERSION", "v99.0"); chamadas.length = 0; global.fetch = fakeApi(200, aceito);
+  await WA.enviarModelo("21988887777", "lembrete", ["A", "B", "C"]); assert.ok(chamadas[0].url.includes("/v99.0/") && chamadas[0].b.template.name === "meu_modelo"); ok("nome do modelo e versão podem ser trocados na Vercel");
+  setar("WHATSAPP_MODELO_LEMBRETE"); setar("WHATSAPP_API_VERSION");
+  const tkWa = ler("WHATSAPP_TOKEN"); setar("WHATSAPP_TOKEN");
+  assert.strictEqual(WA.configurado(), false); w = await WA.enviarModelo("21988887777", "lembrete", []); assert.ok(!w.ok && /WHATSAPP_TOKEN/.test(w.detalhe));
+  setar("WHATSAPP_TOKEN", tkWa); ok("sem token: avisa o que falta");
 
   // 9. /api/health (o gvp testa depois do deploy)
   r = await call("../api/health"); assert.strictEqual(r.code, 200); assert.ok(r.body.ok && r.body.banco === "conectado" && r.body.whatsapp === "configurado");
   assert.ok(!JSON.stringify(r.body).includes(tkWa) && !JSON.stringify(r.body).includes("senha-teste-123")); ok("/api/health 200 quando está tudo certo (sem mostrar segredos)");
-  setar("WAPITO_API_TOKEN"); r = await call("../api/health"); assert.strictEqual(r.code, 200); assert.ok(r.body.avisos.length); setar("WAPITO_API_TOKEN", tkWa); ok("/api/health avisa sem token da Wapito (site continua no ar)");
+  setar("WHATSAPP_TOKEN"); r = await call("../api/health"); assert.strictEqual(r.code, 200); assert.ok(r.body.avisos.length); setar("WHATSAPP_TOKEN", tkWa); ok("/api/health avisa sem token do WhatsApp (site continua no ar)");
   { // sem banco: 503 com o motivo
     const getRedisReal = C.getRedis; C.getRedis = () => null;
     r = await call("../api/health"); C.getRedis = getRedisReal;

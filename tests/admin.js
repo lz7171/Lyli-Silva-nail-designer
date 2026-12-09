@@ -5,10 +5,10 @@ const { FakeRedis, store } = require("./fake-redis");
 require.cache[require.resolve("@upstash/redis")] = { exports: { Redis: FakeRedis } };
 const { setar } = require("./ambiente-teste");
 setar("UPSTASH_REDIS_REST_URL", "https://fake"); setar("UPSTASH_REDIS_REST_TOKEN", "fake");
-setar("ADMIN_PASSWORD", "senha-forte-1234"); setar("WAPITO_API_TOKEN", "tk"); setar("CRON_SECRET", "segredo-cron");
+setar("ADMIN_PASSWORD", "senha-forte-1234"); setar("WHATSAPP_TOKEN", "tk"); setar("WHATSAPP_PHONE_NUMBER_ID", "111222333444"); setar("CRON_SECRET", "segredo-cron");
 
 const enviadas = [];
-global.fetch = async (url, o) => { enviadas.push({ url, body: JSON.parse(o.body) }); return { ok: true, status: 200, text: async () => '{"ok":true}' }; };
+global.fetch = async (url, o) => { enviadas.push({ url, body: JSON.parse(o.body) }); return { ok: true, status: 200, text: async () => '{"messages":[{"id":"wamid.t"}]}' }; };
 const call = async (mod, { method = "GET", query = {}, body, headers = {} } = {}) => {
   const res = { h: {}, code: 200, setHeader(k, v) { this.h[k] = v; }, status(c) { this.code = c; return this; }, json(j) { this.body = j; return this; }, send(s) { this.body = s; return this; }, end() { return this; } };
   await require(mod)({ method, query, body, headers: { host: "x.com", ...headers } }, res);
@@ -48,7 +48,7 @@ const dia = (min) => { let d = C.somarDias(C.agoraSP().date, min); while (![2, 3
   r = await A({ action: "reservar", date: d2, time: "14:30", name: "Carla Dias", phone: "21977776666" });
   enviadas.length = 0;
   r = await A({ action: "cancelar", date: d2, time: "14:30", avisar: true }); assert.strictEqual(r.body.avisado, true); assert.ok(enviadas.length >= 1);
-  assert.ok(JSON.stringify(enviadas[enviadas.length - 1].body).includes("cancelar seu horário"));
+  assert.ok(JSON.stringify(enviadas[enviadas.length - 1].body).includes("cancelamento_horario"));
   r = await call("../api/admin", { headers: adm }); assert.ok(!r.body.agendamentos.some((a) => a.name === "Carla Dias")); ok("cancelar avisando a cliente por WhatsApp");
   r = await A({ action: "reservar", date: d2, time: "09:30", name: "Dani Fixo", phone: "2133334444" });
   enviadas.length = 0; r = await A({ action: "cancelar", date: d2, time: "09:30", avisar: true });
@@ -143,7 +143,7 @@ const dia = (min) => { let d = C.somarDias(C.agoraSP().date, min); while (![2, 3
   // Aba Sistema: verificação das conexões
   r = await A({ action: "diagnostico" }); assert.strictEqual(r.code, 200); assert.strictEqual(r.body.ok, true, JSON.stringify(r.body.itens.filter((i) => i.estado === "erro")));
   const por = (id) => r.body.itens.find((i) => i.id === id);
-  assert.strictEqual(por("banco").estado, "ok"); assert.strictEqual(por("pagina").estado, "ok"); assert.strictEqual(por("calendario").estado, "ok"); assert.strictEqual(por("wapito").estado, "ok");
+  assert.strictEqual(por("banco").estado, "ok"); assert.strictEqual(por("pagina").estado, "ok"); assert.strictEqual(por("calendario").estado, "ok"); assert.strictEqual(por("whatsapp").estado, "ok");
   assert.ok(!JSON.stringify(r.body).includes("senha-forte-1234") && !JSON.stringify(r.body).includes("segredo-cron"));
   r = await A({ action: "salvarConfig", cfg: { regras: [{ nome: "Dezembro", de: "12-15", ate: "12-31", times: ["09:00"], dias: [0, 1, 2], restritoDesde: "12-11" }] } });
   assert.strictEqual(r.code, 400); assert.ok(/dentro do período/.test(r.body.error)); ok("\"só pelo WhatsApp\" antes do início do período é recusado (senão fecharia o período inteiro)");

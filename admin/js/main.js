@@ -25,7 +25,7 @@ function desenharTudo() { Object.entries(ABAS).forEach(([k, a]) => { if (!DADO[k
 function avisarTopo() {
   const D = E.diag || {}, c = E.cfg, av = [];
   if (c && c.lembrete && c.lembrete.ativo) {
-    if (!E.lembretes.whatsappConfigurado) av.push("WhatsApp da Wapito não configurado (lembretes não saem)");
+    if (!E.lembretes.whatsappConfigurado) av.push("WhatsApp oficial não configurado (lembretes não saem)");
     if (!D.cronSecret) av.push("falta CRON_SECRET (envio automático bloqueado)");
   }
   if (D.senhaFraca) av.push("senha do painel curta");
