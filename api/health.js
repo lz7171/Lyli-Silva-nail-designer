@@ -23,7 +23,7 @@ module.exports = async (req, res) => {
   if (!segredoCron()) avisos.push("Falta a variável CRON_SECRET: o envio automático das 9h fica bloqueado (o botão 'Enviar agora' do painel continua funcionando). No gvp: gvp preflight --fix.");
   if (painel && senhaAdmin().length < 10) avisos.push("A senha do painel tem menos de 10 caracteres. Troque por uma mais forte (gvp admin setup).");
   const whatsapp = wa.configurado();
-  if (!whatsapp) avisos.push("Falta a variável WHATSAPP_TOKEN (lembretes por WhatsApp desligados). No gvp: gvp env set WHATSAPP_TOKEN e depois gvp deploy.");
+  if (!whatsapp) avisos.push("Falta a variável ZAPBOT_TOKEN (lembretes por WhatsApp desligados). No gvp: gvp env set ZAPBOT_TOKEN e depois gvp deploy.");
   return res.status(problemas.length ? 503 : 200).json({
     ok: problemas.length === 0,
     banco, painel: painel ? "configurado" : "sem_senha", whatsapp: whatsapp ? "configurado" : "sem_token",

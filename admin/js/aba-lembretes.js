@@ -7,14 +7,8 @@ import { vigiar, marcarSalvo } from "./pendente.js";
 let raiz, recarregar = () => {};
 export function montar(el, aoSalvar) { raiz = el; recarregar = aoSalvar; vigiar("cfg", el, () => E.cfg); desenhar(); }
 
-const EXEMPLO = ["08/10/2026", "14:30"];
-const previa = (t) => t.replace(/\{\{(\d)\}\}/g, (m, n) => EXEMPLO[n - 1]);
-const NOMES = { lembrete: "Lembrete", cancelamento: "Aviso de cancelamento" };
-const blocoModelo = (m) => h("div", {},
-  h("label", { class: "campo" }, `${NOMES[m.tipo]}: modelo "${m.nome}" · categoria Utilidade · idioma ${m.idioma}`),
-  h("div", { class: "previa" }, m.texto),
-  h("label", { class: "campo" }, "Como a cliente vai receber (exemplo)"),
-  h("div", { class: "previa" }, previa(m.texto)));
+const EXEMPLO = { nome: "Maria", data: "08/10/2026", hora: "14:30", dia_semana: "quinta-feira" };
+const previa = (t) => t.replace(/\{(nome|data|hora|dia_semana)\}/g, (m, k) => EXEMPLO[k]);
 const exemploQuando = (q) => q === "mesmo_dia"
   ? "Exemplo: cliente com horário na quinta às 14h30 recebe a mensagem na própria quinta, por volta das 9h."
   : "Exemplo: cliente com horário na quinta às 14h30 recebe a mensagem na quarta, por volta das 9h.";
@@ -33,11 +27,16 @@ function cronBloco(D) {
 export function desenhar() {
   if (!raiz || !E.cfg) return;
   const l = E.cfg.lembrete, L = E.lembretes, D = E.diag || {};
+  const pv = h("div", { class: "previa" }, previa(l.msg));
+  const area = h("textarea", { maxlength: "1000", oninput: (e) => { l.msg = e.target.value; pv.textContent = previa(l.msg); } }, l.msg);
+  const inserir = (v) => { const a = area, i = a.selectionStart ?? a.value.length; a.setRangeText(v, i, a.selectionEnd ?? i, "end"); a.dispatchEvent(new Event("input")); a.focus(); };
+
   const exQuando = h("p", { class: "ajuda" }, exemploQuando(l.quando) + avisoQuando(l.quando));
   const msg = h("p", { class: "msg" });
   const salvar = h("button", { type: "button", class: "btn wide" }, "Salvar lembretes");
   salvar.onclick = () => ocupado(salvar, "Salvando...", async () => {
     msg.className = "msg";
+    if (!l.msg.trim()) { msg.textContent = "A mensagem não pode ficar vazia."; return; }
     const { r, j } = await acao({ action: "salvarConfig", cfg: E.cfg });
     const erro = erroDe(r, j, "Não foi possível salvar.");
     if (erro) { msg.textContent = erro; return; }
@@ -61,16 +60,6 @@ export function desenhar() {
     const novo = raiz.querySelector("#resEnvio"); if (novo) { novo.textContent = txt; novo.className = s.falhas ? "msg" : "msg ok"; }
   });
 
-  // configurar na Meta
-  const passos = h("div", {});
-  const configurar = h("button", { type: "button", class: "btn out" }, "Configurar e conferir o WhatsApp");
-  configurar.onclick = () => ocupado(configurar, "Conferindo...", async () => {
-    const { r, j } = await acao({ action: "configurarWhatsApp" });
-    const erro = erroDe(r, j, "Não foi possível conferir.");
-    if (erro) { passos.replaceChildren(h("p", { class: "msg" }, erro)); return; }
-    passos.replaceChildren(...j.passos.map((p) => h("p", { class: p.ok ? "msg ok" : "msg" }, `${p.ok ? "✔" : "✖"} ${p.titulo}: ${p.detalhe}`)));
-  });
-
   // teste
   const fone = h("input", { type: "tel", placeholder: "(21) 90000-0000", maxlength: "20" });
   const rt = h("p", { class: "msg" });
@@ -80,35 +69,34 @@ export function desenhar() {
     const { r, j } = await acao({ action: "testarWhatsApp", telefone: fone.value });
     const erro = erroDe(r, j, "Não foi possível testar.");
     if (erro) { rt.textContent = erro; return; }
-    rt.textContent = j.ok ? "A Meta aceitou o teste. Confira se chegou no WhatsApp." : j.detalhe;
+    rt.textContent = j.ok ? "Teste enviado! Confira o WhatsApp." : j.detalhe;
     rt.className = j.ok ? "msg ok" : "msg";
   });
 
   raiz.replaceChildren(
     h("section", { class: "bloco" }, h("h2", {}, "Lembrete automático para as clientes"),
-      h("p", { class: "ajuda" }, "Cada cliente recebe UM lembrete só, pelo WhatsApp, antes do horário dela. Não é uma mensagem por dia: depois que a cliente recebe, ela não recebe de novo. Só recebe quem informou o WhatsApp no agendamento."),
+      h("p", { class: "ajuda" }, "Cada cliente recebe UM lembrete só, pelo WhatsApp, antes do horário dela. Não é uma mensagem por dia: depois que a cliente recebe, ela não recebe de novo. Só recebe quem informou o WhatsApp no agendamento e já mandou mensagem para o número do bot."),
       cronBloco(D),
-      h("p", {}, "WhatsApp (API oficial): ", h("span", { class: "estado " + (L.whatsappConfigurado ? "ok" : "ruim") }, L.whatsappConfigurado ? "conectado" : "não configurado")),
-      L.whatsappConfigurado ? null : h("p", { class: "ajuda" }, "Falta cadastrar WHATSAPP_TOKEN na Vercel. Veja o passo a passo no arquivo LEIA-ME."),
+      h("p", {}, "WhatsApp (ZapBot): ", h("span", { class: "estado " + (L.whatsappConfigurado ? "ok" : "ruim") }, L.whatsappConfigurado ? "conectado" : "não configurado")),
+      L.whatsappConfigurado ? null : h("p", { class: "ajuda" }, "Falta cadastrar o token do ZapBot na Vercel (ZAPBOT_TOKEN). Veja o passo a passo no arquivo LEIA-ME."),
       h("label", { class: "marcar" }, h("input", { type: "checkbox", checked: l.ativo, onchange: (e) => (l.ativo = e.target.checked) }), "Enviar lembretes automaticamente (1 por cliente)"),
       h("label", { class: "campo" }, "Quando enviar"),
       h("select", { onchange: (e) => { l.quando = e.target.value; exQuando.textContent = exemploQuando(l.quando) + avisoQuando(l.quando); } },
         h("option", { value: "dia_anterior", selected: l.quando === "dia_anterior" }, "1 dia antes do horário (por volta das 9h)"),
         h("option", { value: "mesmo_dia", selected: l.quando === "mesmo_dia" }, "No próprio dia do horário (por volta das 9h)")),
       exQuando,
+      h("label", { class: "campo" }, "Mensagem"), area,
+      h("div", { class: "vars" }, [["{data}", "Data"], ["{hora}", "Horário"], ["{nome}", "Nome"], ["{dia_semana}", "Dia da semana"]].map(([v, n]) =>
+        h("button", { type: "button", class: "btn out small", onclick: () => inserir(v) }, "+ " + n))),
+      h("label", { class: "campo" }, "Como a cliente vai receber (exemplo)"), pv,
       h("div", { class: "rodapeSalvar" }, salvar, h("p", { class: "ajuda", style: "margin:6px 0 0;text-align:center" }, "Salva juntos: lembretes e as alterações pendentes de Horários e dias."), msg)),
-
-    h("section", { class: "bloco" }, h("h2", {}, "Mensagens (modelos da Meta)"),
-      h("p", { class: "ajuda" }, "A API oficial só envia textos aprovados pela Meta. O botão abaixo confere o token e o número e cria os modelos que faltam. Para mudar o texto, é preciso mudar na Meta e no código."),
-      configurar, passos,
-      (L.modelos || []).map(blocoModelo)),
 
     h("section", { class: "bloco" }, h("h2", {}, "Enviar agora"),
       h("p", { class: "ajuda" }, "Não precisa usar no dia a dia: o envio é automático. Este botão manda já os lembretes de quem tem horário em " + dataBR(L.proximaData) + " (quem já recebeu não recebe de novo). Para uma cliente só, use \"Lembrar agora\" na Agenda."),
       enviar, resultado),
 
     h("section", { class: "bloco" }, h("h2", {}, "Testar o WhatsApp"),
-      h("p", { class: "ajuda" }, "Envia o modelo de lembrete (com dados de exemplo) para o número que você digitar (use o seu)."),
+      h("p", { class: "ajuda" }, "Envia uma mensagem de teste. O número digitado precisa ter mandado um \"oi\" para o bot antes."),
       h("div", { class: "linhaForm" }, h("div", {}, fone), testar), rt),
 
     h("section", { class: "bloco" }, h("h2", {}, "Últimos envios"),

@@ -8,7 +8,7 @@ const { FakeRedis } = require("./fake-redis");
 
 require.cache[require.resolve("@upstash/redis")] = { exports: { Redis: FakeRedis } };
 const { setar } = require("./ambiente-teste");
-[["UPSTASH_REDIS_REST_URL", "https://fake"], ["UPSTASH_REDIS_REST_TOKEN", "fake"], ["ADMIN_PASSWORD", "senha-teste-123"], ["WHATSAPP_TOKEN", "t"], ["WHATSAPP_PHONE_NUMBER_ID", "111222333444"]].forEach(([k, v]) => setar(k, v));
+[["UPSTASH_REDIS_REST_URL", "https://fake"], ["UPSTASH_REDIS_REST_TOKEN", "fake"], ["ADMIN_PASSWORD", "senha-teste-123"], ["ZAPBOT_TOKEN", "t"]].forEach(([k, v]) => setar(k, v));
 const adminApi = require("../api/admin");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -116,7 +116,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // lembretes
   click($("#menuBtn")); click($('[data-aba="lembretes"]'));
-  assert.ok($("#aba-lembretes").textContent.includes("📅 Data: 08/10/2026")); assert.ok($("#aba-lembretes").textContent.includes("lembrete_horario") && $("#aba-lembretes").textContent.includes("cancelamento_horario")); console.log("  ✔ prévia da mensagem do lembrete");
+  assert.ok($("#aba-lembretes").textContent.includes("📅 Data: 08/10/2026")); console.log("  ✔ prévia da mensagem do lembrete");
   const tl = $("#aba-lembretes").textContent;
   assert.ok(tl.includes("UM lembrete só") && tl.includes("Não é uma mensagem por dia") && !tl.includes("Todo dia de manhã") && tl.includes("recebe a mensagem na quarta"));
   const qd = [...$("#aba-lembretes").querySelectorAll("select")][0]; qd.value = "mesmo_dia"; qd.dispatchEvent(new w.Event("change", { bubbles: true }));
